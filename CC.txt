@@ -1,0 +1,71 @@
+import { Provide, Inject } from '@midwayjs/core';
+import type { Context } from '@midwayjs/koa';
+import { ChatOpenAI } from '@langchain/openai';
+import { createAgent } from 'langchain';
+import { toUIMessageStream, toBaseMessages } from '@ai-sdk/langchain';
+import weatherToolsClient from '@/mcp/weather.mcp';
+import type { UIMessage } from 'ai';
+import { getSlidingWindowMessages } from '@/utils/memory';
+@Provide()
+export class LLMService {
+  @Inject()
+  ctx!: Context;
+
+  private llm!: ChatOpenAI;
+  private agent!: ReturnType<typeof createAgent>;
+  constructor() {
+    console.log('LLMService constructor');
+    this.llm = new ChatOpenAI({
+      apiKey: 'sk-2b41333e894d461d8e2ecdf128581ee0',
+      // apiKey: 'deec490e-1ff3-4d44-a456-5ec2b143217f',
+      modelName: 'deepseek-v3.1',
+      // modelName: 'deepseek-v3-2-251201',
+      temperature: 0,
+      configuration: {
+        baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        // baseURL: 'https://ark.cn-beijing.volces.com/api/v3',
+      },
+    });
+  }
+  // sk-5DHUqg3Zxs2aBEzsEMmsypXxBUycbqwkuEKftanLXbjicK9C  kimi
+  // deec490e-1ff3-4d44-a456-5ec2b143217f DEEPSEEKV3.2
+  private async initAgent() {
+    const weatherTools = await weatherToolsClient;
+    this.agent = createAgent({
+      model: this.llm,
+      tools: [...weatherTools],
+    });
+  }
+
+  async chat(messages: UIMessage[]) {
+    if (!this.agent) {
+      await this.initAgent();
+    }
+    // 用ai-sdk toBaseMessages 转为 base messages 类型。
+    const lcMessages = await toBaseMessages(messages);
+    const result = await this.agent.invoke({
+      messages: lcMessages,
+    });
+    return { result: result.messages.at(-1).content ?? '' };
+  }
+
+  async streamChat(messages: UIMessage[]) {
+    if (!this.agent) {
+      await this.initAgent();
+    }
+    // 用utils/memory getSidingWindowMessages 获取滑动窗口内的消息
+    const slidingWindowMessages = getSlidingWindowMessages(messages);
+    // 用ai-sdk toBaseMessages 转为 base messages 类型。
+    const lcMessages = await toBaseMessages(slidingWindowMessages);
+    const stream = await this.agent.stream(
+      {
+        messages: lcMessages,
+      },
+      {
+        streamMode: ['messages'],
+      }
+    );
+    // 用ai-sdk toUIMessageStream 转为 UIMessageStream 类型。前端更好消费 可用 ai-sdk 提供的 useChat 钩子
+    return toUIMessageStream(stream);
+  }
+}

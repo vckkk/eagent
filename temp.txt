@@ -1,0 +1,50 @@
+[
+    "messages",
+    [
+        {
+            "lc": 1,
+            "type": "constructor",
+            "id": [
+                "langchain_core",
+                "messages",
+                "AIMessageChunk"
+            ],
+            "kwargs": {
+                "content": "助手，一个",
+                "tool_call_chunks": [],
+                "additional_kwargs": {},
+                "id": "chatcmpl-936f48ca-9143-97e9-bc2b-9f2ce8ef406d",
+                "response_metadata": {
+                    "model_provider": "openai",
+                    "usage": {}
+                },
+                "tool_calls": [],
+                "invalid_tool_calls": []
+            }
+        },
+        {
+            "tags": [],
+            "ls_integration": "langchain_chat_model",
+            "langgraph_step": 1,
+            "langgraph_node": "model_request",
+            "langgraph_triggers": [
+                "branch:to:model_request"
+            ],
+            "langgraph_path": [
+                "__pregel_pull",
+                "model_request"
+            ],
+            "langgraph_checkpoint_ns": "model_request:466bb4fc-5216-552e-8670-6811fd8bcf62",
+            "__pregel_task_id": "466bb4fc-5216-552e-8670-6811fd8bcf62",
+            "checkpoint_ns": "model_request:466bb4fc-5216-552e-8670-6811fd8bcf62",
+            "ls_provider": "openai",
+            "ls_model_name": "deepseek-v3.1",
+            "ls_model_type": "chat",
+            "ls_temperature": 0,
+            "versions": {
+                "@langchain/core": "1.1.39",
+                "@langchain/openai": "1.4.3"
+            }
+        }
+    ]
+]
