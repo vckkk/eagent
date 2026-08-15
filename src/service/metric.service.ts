@@ -1,4 +1,4 @@
-import { Provide } from '@midwayjs/core';
+import { Provide, Scope, ScopeEnum } from '@midwayjs/core';
 import { InjectEntityModel } from '@midwayjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApiMetric } from '@/entity/api-metric.entity';
@@ -7,6 +7,7 @@ import { ConversationMetric } from '@/entity/conversation-metric.entity';
 import { nanoid } from 'nanoid';
 
 @Provide()
+@Scope(ScopeEnum.Request, { allowDowngrade: true })
 export class MetricService {
   @InjectEntityModel(ApiMetric)
   apiMetricRepo!: Repository<ApiMetric>;
@@ -87,31 +88,22 @@ export class MetricService {
     llm_calls?: number;
   }) {
     try {
-      let metric = await this.conversationMetricRepo.findOne({
-        where: { metric_date: params.metric_date },
-      });
+      const result = await this.conversationMetricRepo
+        .createQueryBuilder()
+        .update(ConversationMetric)
+        .set({
+          new_conversations: () => `new_conversations + ${params.new_conversations ?? 0}`,
+          total_messages: () => `total_messages + ${params.total_messages ?? 0}`,
+          user_messages: () => `user_messages + ${params.user_messages ?? 0}`,
+          assistant_messages: () => `assistant_messages + ${params.assistant_messages ?? 0}`,
+          api_calls: () => `api_calls + ${params.api_calls ?? 0}`,
+          llm_calls: () => `llm_calls + ${params.llm_calls ?? 0}`,
+        })
+        .where('metric_date = :metric_date', { metric_date: params.metric_date })
+        .execute();
 
-      if (metric) {
-        if (params.new_conversations !== undefined) {
-          metric.new_conversations += params.new_conversations;
-        }
-        if (params.total_messages !== undefined) {
-          metric.total_messages += params.total_messages;
-        }
-        if (params.user_messages !== undefined) {
-          metric.user_messages += params.user_messages;
-        }
-        if (params.assistant_messages !== undefined) {
-          metric.assistant_messages += params.assistant_messages;
-        }
-        if (params.api_calls !== undefined) {
-          metric.api_calls += params.api_calls;
-        }
-        if (params.llm_calls !== undefined) {
-          metric.llm_calls += params.llm_calls;
-        }
-      } else {
-        metric = new ConversationMetric();
+      if (result.affected === 0) {
+        const metric = new ConversationMetric();
         metric.id = nanoid(20);
         metric.metric_date = params.metric_date;
         metric.new_conversations = params.new_conversations || 0;
@@ -121,9 +113,8 @@ export class MetricService {
         metric.active_users = params.active_users || 0;
         metric.api_calls = params.api_calls || 0;
         metric.llm_calls = params.llm_calls || 0;
+        await this.conversationMetricRepo.save(metric);
       }
-
-      await this.conversationMetricRepo.save(metric);
     } catch (error) {
       console.error('Failed to record conversation metric:', error);
     }
