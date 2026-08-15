@@ -163,7 +163,8 @@ export class MilvusService {
         await this.client.loadCollection({ collection_name: collectionName });
       }
     } catch (error) {
-      // this.logger.error('Failed to ensure Milvus collection:', error);
+      this.logger.error('[MilvusService] ensureCollection 失败:', error);
+      throw error;
     }
   }
 
