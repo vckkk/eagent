@@ -5,9 +5,12 @@
   "private": true,
   "dependencies": {
     "@ai-sdk/langchain": "^2.0.162",
-    "@langchain/core": "^1.1.39",
+    "@langchain/community": "^1.1.28",
+    "@langchain/core": "^1.1.47",
+    "@langchain/langgraph": "^1.3.2",
     "@langchain/mcp-adapters": "^1.1.3",
     "@langchain/openai": "^1.4.3",
+    "@langchain/textsplitters": "^1.0.1",
     "@midwayjs/bootstrap": "^4.0.0",
     "@midwayjs/core": "^4.0.0",
     "@midwayjs/cross-domain": "^4.0.2",
@@ -15,6 +18,7 @@
     "@midwayjs/koa": "^4.0.0",
     "@midwayjs/logger": "^4.0.0",
     "@midwayjs/redis": "^4.0.2",
+    "@midwayjs/upload": "^4.1.0",
     "@midwayjs/validation": "^4.0.0",
     "@midwayjs/validation-joi": "^4.0.0",
     "@types/bcrypt": "^6.0.0",
@@ -24,8 +28,11 @@
     "bcrypt": "^6.0.0",
     "joi": "^17.13.3",
     "langchain": "^1.3.1",
+    "langfuse": "^3.38.20",
     "lodash": "^4.18.1",
-    "mysql2": "^3.20.0"
+    "mammoth": "^1.12.0",
+    "mysql2": "^3.20.0",
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
     "@midwayjs/jwt": "^4.0.0",
@@ -42,6 +49,7 @@
     "mwtsc": "^1.4.0",
     "nanoid": "^5.1.7",
     "ts-jest": "^29.4.0",
+    "ts-node": "^10.9.2",
     "typeorm": "^0.3.28",
     "typescript": "^5.3.0"
   },
@@ -56,7 +64,9 @@
     "lint": "mwts check",
     "lint:fix": "mwts fix",
     "ci": "npm run cov",
-    "build": "mwtsc --cleanOutDir"
+    "build": "mwtsc --cleanOutDir",
+    "typecheck": "mwtsc --noEmit",
+    "rebuild:milvus": "ts-node scripts/rebuild-milvus-collection.ts"
   },
   "repository": {
     "type": "git",
