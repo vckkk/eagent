@@ -4,7 +4,7 @@ import { uploadWhiteList } from '@midwayjs/upload';
 import 'dotenv/config';
 // console.log(process.env.JWT_SECRET, __dirname);
 
-const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000')
+const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5174,http://localhost:3000')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
