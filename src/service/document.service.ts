@@ -124,6 +124,8 @@ export class DocumentService {
       documentId,
       status: 'pending',
       progress: 0,
+      userId: (this.ctx as any).user?.uid,
+      knowledgeBaseId: document.knowledgeBaseId,
     });
 
     await this.taskRepository.save(task);
@@ -134,7 +136,7 @@ export class DocumentService {
     return task;
   }
 
-  private async processSplitTask(taskId: string) {
+  public async processSplitTask(taskId: string) {
     const task = await this.taskRepository.findOneBy({ id: taskId });
     if (!task) return;
 

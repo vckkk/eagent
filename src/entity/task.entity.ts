@@ -32,6 +32,18 @@ export class TaskEntity {
   @Column({ type: 'json', nullable: true })
   metadata!: Record<string, any>;
 
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  userId?: string;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  knowledgeBaseId?: string;
+
+  @Column({ type: 'int', default: 0 })
+  retryCount!: number;
+
+  @Column({ type: 'datetime', nullable: true })
+  retryAt?: Date;
+
   @CreateDateColumn({ type: 'timestamp' })
   createdAt!: Date;
 
