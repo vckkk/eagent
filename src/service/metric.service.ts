@@ -187,4 +187,17 @@ export class MetricService {
       .orderBy('m.metric_date', 'ASC')
       .getMany();
   }
+
+  async getOverview() {
+    const today = new Date().toISOString().split('T')[0];
+    const recent = await this.conversationMetricRepo.find({
+      order: { metric_date: 'DESC' },
+      take: 7,
+    });
+    const llmCalls = recent.reduce((s, r) => s + r.llm_calls, 0);
+    const apiCalls = recent.reduce((s, r) => s + r.api_calls, 0);
+    const activeUsers = recent.reduce((s, r) => s + r.active_users, 0);
+    const totalMessages = recent.reduce((s, r) => s + r.total_messages, 0);
+    return { today, llmCalls, apiCalls, activeUsers, totalMessages, trend: recent };
+  }
 }
