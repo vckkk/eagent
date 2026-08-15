@@ -324,7 +324,7 @@ export class ChatService {
     const userId = (this.ctx as any).user?.uid;
 
     if (fullAnswer) {
-      this.saveMessage(
+      await this.saveMessage(
         options.conversationId,
         userId,
         'assistant',
@@ -334,7 +334,7 @@ export class ChatService {
       );
     }
 
-    this.llmService.recordStreamChatMetrics(
+    await this.llmService.recordStreamChatMetrics(
       callbackHandler,
       startTime,
       traceId,
