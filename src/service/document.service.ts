@@ -7,7 +7,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import OSS from 'ali-oss';
-import { OpenAIEmbeddings } from '@langchain/openai';
 import { DocumentEntity } from '@/entity/document.entity';
 import { TaskEntity } from '@/entity/task.entity';
 import { ChunkEntity } from '@/entity/chunk.entity';
@@ -16,6 +15,7 @@ import { MilvusService } from '@/service/milvus.service';
 import { FileService } from '@/service/file.service';
 import { KnowledgeBaseService } from '@/service/knowledge-base.service';
 import { PermissionService } from '@/service/permission.service';
+import { EmbeddingService } from '../infra/service/embedding.service';
 import type { StructuredChunk } from '@/interfaces/chunk.interface';
 import type { ILogger } from '@midwayjs/logger';
 
@@ -48,6 +48,9 @@ export class DocumentService {
   @Inject()
   permissionService!: PermissionService;
 
+  @Inject()
+  embeddingService!: EmbeddingService;
+
   @Config('oss')
   ossConfig!: {
     region: string;
@@ -70,7 +73,7 @@ export class DocumentService {
     if (!userId) throw new Error('User not authenticated');
     const teamId = (this.ctx as any).teamId;
     if (!teamId) throw new Error('未选择团队，请先切换团队');
-    console.log(file, '=== in document service');
+    this.logger.debug(file, '=== in document service');
     await this.permissionService.assertKbPermission(
       userId,
       teamId,
@@ -267,14 +270,6 @@ export class DocumentService {
     knowledgeBaseId?: string,
     documentId?: string
   ): Promise<StructuredChunk[]> {
-    const embeddings = new OpenAIEmbeddings({
-      model: process.env.EMBEDDING_MODEL_NAME,
-      apiKey: process.env.EMBEDDING_API_KEY,
-      configuration: {
-        baseURL: process.env.EMBEDDING_BASE_URL,
-      },
-    });
-
     const EMPTY_TEXT = ' ';
 
     const contentTexts = chunks.map(c => c.content || EMPTY_TEXT);
@@ -296,9 +291,9 @@ export class DocumentService {
 
     const [contentVectors, summaryVectors, questionVectors] = await Promise.all(
       [
-        embeddings.embedDocuments(contentTexts),
-        embeddings.embedDocuments(summaryTexts),
-        embeddings.embedDocuments(questionTexts),
+        this.embeddingService.embedDocuments(contentTexts),
+        this.embeddingService.embedDocuments(summaryTexts),
+        this.embeddingService.embedDocuments(questionTexts),
       ]
     );
 
