@@ -1,14 +1,25 @@
 import { MidwayConfig } from '@midwayjs/core';
 import joi from '@midwayjs/validation-joi';
+import { uploadWhiteList } from '@midwayjs/upload';
 import 'dotenv/config';
 // console.log(process.env.JWT_SECRET, __dirname);
+
+const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 export default {
   keys: process.env.COOKIE_SIGN_KEY,
   koa: {
     port: 7001,
   },
   cors: {
-    origin: '*',
+    origin: (ctx: any) => {
+      const origin = ctx.get('Origin');
+      return corsOrigins.includes(origin) ? origin : false;
+    },
+    credentials: true,
     allowMethods: [
       'POST',
       'GET',
@@ -29,6 +40,9 @@ export default {
   joi: {
     allowUnknown: true,
   },
+  upload: {
+    whitelist: [...uploadWhiteList, '.docx'],
+  },
   typeorm: {
     dataSource: {
       default: {
@@ -38,8 +52,8 @@ export default {
         username: process.env.DB_USERNAME,
         password: process.env.DB_PASSWORD,
         database: process.env.DB_DATABASE,
-        logging: true,
-        synchronize: true,
+        logging: false,
+        synchronize: process.env.NODE_ENV !== 'production',
         dateStrings: true,
         entities: ['entity', '**/*.entity{.ts,.js}'],
       },
