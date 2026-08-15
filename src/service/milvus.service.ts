@@ -10,6 +10,7 @@ import type {
   ChunkQueryResult,
 } from '@/interfaces/chunk.interface';
 import type { ILogger } from '@midwayjs/logger';
+import { escapeMilvusValue } from '@/utils/milvus-escaper';
 
 export interface MilvusConfig {
   host: string;
@@ -359,19 +360,23 @@ export class MilvusService {
 
     if (filters) {
       const exprParts: string[] = [];
-      if (filters.source) exprParts.push(`source == "${filters.source}"`);
-      if (filters.chapter) exprParts.push(`chapter == "${filters.chapter}"`);
+      if (filters.source)
+        exprParts.push(`source == "${escapeMilvusValue(filters.source)}"`);
+      if (filters.chapter)
+        exprParts.push(`chapter == "${escapeMilvusValue(filters.chapter)}"`);
       if (filters.vectorType)
-        exprParts.push(`vector_type == "${filters.vectorType}"`);
+        exprParts.push(
+          `vector_type == "${escapeMilvusValue(filters.vectorType)}"`
+        );
       if (filters.knowledgeBaseIds && filters.knowledgeBaseIds.length > 0) {
         const kbIdConditions = filters.knowledgeBaseIds
-          .map(kbId => `knowledge_base_id == "${kbId}"`)
+          .map(kbId => `knowledge_base_id == "${escapeMilvusValue(kbId)}"`)
           .join(' || ');
         exprParts.push(`(${kbIdConditions})`);
       }
       if (filters.documentIds && filters.documentIds.length > 0) {
         const docIdConditions = filters.documentIds
-          .map(docId => `document_id == "${docId}"`)
+          .map(docId => `document_id == "${escapeMilvusValue(docId)}"`)
           .join(' || ');
         exprParts.push(`(${docIdConditions})`);
       }
@@ -408,7 +413,16 @@ export class MilvusService {
     const collectionName = this.milvusConfig.collectionName;
     await client.delete({
       collection_name: collectionName,
-      filter: `source == "${source}"`,
+      filter: `source == "${escapeMilvusValue(source)}"`,
+    });
+  }
+
+  async deleteByDocumentId(documentId: string): Promise<void> {
+    const client = await this.ensureClient();
+    const collectionName = this.milvusConfig.collectionName;
+    await client.delete({
+      collection_name: collectionName,
+      filter: `document_id == "${escapeMilvusValue(documentId)}"`,
     });
   }
 
