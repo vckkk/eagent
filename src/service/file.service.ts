@@ -44,20 +44,21 @@ export class FileService {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ];
   private readonly maxFileSize = 10 * 1024 * 1024;
-
-  async onReady() {
-    this.client = new OSS({
-      region: this.ossConfig.region,
-      accessKeyId: this.ossConfig.accessKeyId,
-      accessKeySecret: this.ossConfig.accessKeySecret,
-      bucket: this.ossConfig.bucket,
-    });
+  private async ensureClient(): Promise<void> {
+    if (!this.client) {
+      this.client = new OSS({
+        region: this.ossConfig.region,
+        accessKeyId: this.ossConfig.accessKeyId,
+        accessKeySecret: this.ossConfig.accessKeySecret,
+        bucket: this.ossConfig.bucket,
+      });
+    }
   }
 
   private generateFilePath(fileName: string): string {
-    const timestamp = Date.now();
-    const random = nanoid(8);
-    return `${timestamp}-${random}-${fileName}`;
+    const now = new Date();
+    const dir = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+    return `uploads/${dir}/${nanoid(8)}-${fileName}`;
   }
 
   private validateFile(file: { mimeType: string; data: Buffer }): void {
@@ -77,10 +78,10 @@ export class FileService {
     fieldName: string;
   }): Promise<UploadFileResult> {
     try {
+      await this.ensureClient();
       this.validateFile(file);
-
+      console.log(file, '=== in file');
       const filePath = this.generateFilePath(file.filename);
-
       const result = await this.client.put(filePath, file.data);
 
       return {
