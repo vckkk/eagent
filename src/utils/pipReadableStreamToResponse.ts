@@ -14,13 +14,10 @@ export function pipReadableStreamToResponse({
   try {
     const res = new HttpServerResponse(ctx).sse();
     const nodeStream = Readable.from(stream);
-    console.log('nodeStream', nodeStream);
     const sseTransform = new Transform({
       transform(chunk, encoding, callback) {
-        console.log('chunk', chunk);
         const content = chunk.toString('utf-8').trim();
         if (!content) return callback();
-        console.log('content in pip', content);
         callback(null, content);
       },
     });

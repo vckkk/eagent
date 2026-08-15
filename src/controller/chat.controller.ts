@@ -8,7 +8,6 @@ import {
 } from '@midwayjs/core';
 import type { Context } from '@midwayjs/koa';
 import { ChatMessageDTO } from '@/validation/chat.validation';
-import { Validate } from '@midwayjs/validation';
 import { ChatService } from '@/service/chat.service';
 // import { pipeUIMessageStreamToResponse } from 'ai';
 // import { pipReadableStreamToResponse } from '@/utils/pipReadableStreamToResponse';
@@ -23,15 +22,6 @@ export class ChatController {
   chatService!: ChatService;
   @Inject()
   agentService!: AgentService;
-
-  @Post('/chat')
-  @Validate()
-  async createChat(
-    @Body()
-    body: ChatMessageDTO
-  ) {
-    return this.chatService.chat(body);
-  }
 
   @Post('/streamChat')
   // @Validate()
@@ -66,7 +56,6 @@ export class ChatController {
           aborted = true;
           break;
         }
-        console.log('in controller chunk:', chunk);
         if (chunk.type === 'text-delta') {
           fullAnswer += chunk?.delta || '';
         }
@@ -103,7 +92,7 @@ export class ChatController {
     }
   }
 
-  @Post('/agentChat')
+  @Post('/chat')
   async agentChat(
     @Body() body: ChatMessageDTO & { knowledgeBaseIds?: string[] }
   ) {
@@ -131,19 +120,12 @@ export class ChatController {
     let fullAnswer = '';
     let aborted = false;
     let error: Error | undefined;
-    let firstChunkLogged = false;
 
     try {
       for await (const chunk of stream as AsyncIterable<any>) {
         if (controller.signal.aborted) {
           aborted = true;
           break;
-        }
-        if (!firstChunkLogged) {
-          console.log(
-            `[AGENT-STREAM] 第一个chunk，距请求开始=${Date.now() - startTime}ms`
-          );
-          firstChunkLogged = true;
         }
         if (chunk.type === 'text-delta') fullAnswer += chunk?.delta || '';
         sseStream.send({ data: chunk });
