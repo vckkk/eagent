@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Inject } from '@midwayjs/core';
+import { Controller, Post, Get, Body, Inject, Param, Query } from '@midwayjs/core';
 import { Validate } from '@midwayjs/validation';
 import { IntentService } from '@/service/intent.service';
 import {
@@ -123,6 +123,35 @@ export class IntentController {
   @Post('/getTree')
   async getIntentTree() {
     const result = await this.intentService.getIntentTree();
+    return Result.success(result);
+  }
+
+  @Post('/:intentId/knowledge-bases/bind')
+  async bindKnowledgeBases(
+    @Param('intentId') intentId: string,
+    @Body() body: { intentType: 'domain' | 'category' | 'topic'; kbIds: string[] }
+  ) {
+    try {
+      await this.intentService.bindKnowledgeBases(
+        intentId,
+        body.intentType,
+        body.kbIds
+      );
+      return Result.success(null, '绑定成功');
+    } catch (e: any) {
+      return Result.error(400, e.message);
+    }
+  }
+
+  @Get('/:intentId/knowledge-bases')
+  async getKnowledgeBases(
+    @Param('intentId') intentId: string,
+    @Query('intentType') intentType: 'domain' | 'category' | 'topic'
+  ) {
+    const result = await this.intentService.getIntentKnowledgeBases(
+      intentId,
+      intentType
+    );
     return Result.success(result);
   }
 }
