@@ -66,7 +66,10 @@
     "ci": "npm run cov",
     "build": "mwtsc --cleanOutDir",
     "typecheck": "mwtsc --noEmit",
-    "rebuild:milvus": "ts-node scripts/rebuild-milvus-collection.ts"
+    "rebuild:milvus": "ts-node scripts/rebuild-milvus-collection.ts",
+    "migration:generate": "typeorm-ts-node-commonjs -d typeorm.config.ts migration:generate",
+    "migration:run": "typeorm-ts-node-commonjs -d typeorm.config.ts migration:run",
+    "migration:revert": "typeorm-ts-node-commonjs -d typeorm.config.ts migration:revert"
   },
   "repository": {
     "type": "git",
