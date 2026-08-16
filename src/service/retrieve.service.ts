@@ -27,6 +27,7 @@ import { ChunkEntity } from '@/entity/chunk.entity';
 import { KnowledgeBaseTeam } from '@/entity/team.entity';
 import { MilvusService } from '@/service/milvus.service';
 import { EmbeddingService } from '../infra/service/embedding.service';
+import { llmConfig } from '@/infra/config/llm.config';
 import type { ChunkQueryResult } from '@/interfaces/chunk.interface';
 import type { ILogger } from '@midwayjs/logger';
 
@@ -254,22 +255,17 @@ export class RetrieveService {
       keywordHitIds.size;
     const totalAfterDedup = scoreMap.size;
 
-    // ── Step 6: 加权 finalScore ──────────────────────────────────────────
+    // ── Step 6: 加权 finalScore（作为 rerank 的回退基线）─────────────────
     //
-    // TODO: 引入 Rerank Model 替代当前加权公式
+    // 两阶段检索：
+    //   Stage 1 — 多路召回（Step 3-5），合并去重后得到全量候选，只负责高召回。
+    //   Stage 2 — Cross-Encoder rerank 精排（Step 8 前调用 this.rerank）：
+    //             dashscope 兼容端点 POST {baseURL}/rerank，对 [query, chunk.content]
+    //             输出 relevance_score，替换 finalScore 并重新排序。
     //
-    // 当前方案：用余弦相似度加权融合做排序，权重固定，无法感知 query 与 chunk 之间的细粒度语义关系。
-    //
-    // 更优方案（两阶段检索）：
-    //   Stage 1 — 多路召回（现有逻辑），目的是高召回率，Step 5 合并去重后得到全量候选。
-    //   Stage 2 — Rerank Model 精排（Cross-Encoder），将 [query, chunk.content] 拼接后
-    //             输入模型，输出 relevance_score，替换 finalScore 并重新排序。
-    //
-    // 实现要点：
-    //   - 接入后 WEIGHT 加权公式可直接删除，finalScore 由 rerank relevance_score 填入。
-    //   - 多路召回本身仍保留（提升候选覆盖率），只是不再承担排序职责。
-    //   - 可选模型：bge-reranker-v2（本地部署）、Cohere Rerank API、Jina Rerank API。
-    //   - 环境变量：RERANK_API_KEY / RERANK_BASE_URL / RERANK_MODEL_NAME
+    // 回退路径：
+    //   - RERANK_MODEL_NAME 未配置 / apiKey 缺失 / 网络或 HTTP 错误 / 响应缺 results
+    //     → 本步加权融合分数保持不变，直接按加权分排序。
     for (const entry of scoreMap.values()) {
       entry.finalScore =
         entry.questionScore * WEIGHT.question +
@@ -285,10 +281,10 @@ export class RetrieveService {
       }
     }
 
-    // ── Step 8: 排序取 top-K ────────────────────────────────────────────
-    const topChunks = Array.from(scoreMap.values())
-      .sort((a, b) => b.finalScore - a.finalScore)
-      .slice(0, topK);
+    // ── Step 8: Rerank 精排（失败回退加权融合）后取 top-K ────────────────
+    const candidates = Array.from(scoreMap.values());
+    const ranked = await this.rerank(candidates, query);
+    const topChunks = ranked.slice(0, topK);
 
     // ── 调试日志 ────────────────────────────────────────────────────────
     this.logger.info(`[RetrieveService] 检索完成，返回 ${topChunks.length} 条`);
@@ -379,6 +375,104 @@ export class RetrieveService {
   /** 将 query 文本转为向量 */
   private async embedQuery(query: string): Promise<number[]> {
     return this.embeddingService.embedQuery(query);
+  }
+
+  /**
+   * Cross-Encoder rerank 精排。
+   *
+   * 调 dashscope 兼容端点 POST {baseURL}/rerank，模型名取 RERANK_MODEL_NAME。
+   * 成功：按 relevance_score 覆盖 finalScore 并降序重排。
+   * 失败（未配置 / 网络 / 非 2xx / 响应缺 results）：告警并原样返回（保留加权分）。
+   */
+  private async rerank(
+    candidates: ChunkRecallDetail[],
+    query: string
+  ): Promise<ChunkRecallDetail[]> {
+    if (candidates.length <= 1) return candidates;
+
+    const modelName = process.env.RERANK_MODEL_NAME;
+    if (!modelName) {
+      this.logger.info(
+        '[RetrieveService] 未配置 RERANK_MODEL_NAME，跳过 rerank，使用加权融合'
+      );
+      return candidates;
+    }
+
+    const apiKey = process.env.RERANK_API_KEY || llmConfig.apiKey;
+    const baseURL = process.env.RERANK_BASE_URL || llmConfig.baseURL;
+    if (!apiKey) {
+      this.logger.warn(
+        '[RetrieveService] rerank apiKey 缺失，跳过 rerank，使用加权融合'
+      );
+      return candidates;
+    }
+
+    // 候选超过上限时先按加权分截断，控制 rerank 请求体大小
+    const MAX_RERANK_CANDIDATES = 50;
+    const pool = candidates
+      .slice()
+      .sort((a, b) => b.finalScore - a.finalScore)
+      .slice(0, MAX_RERANK_CANDIDATES);
+
+    const documents = pool.map((c) => c.chunk.content);
+
+    try {
+      const res = await fetch(`${baseURL}/rerank`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: modelName,
+          query,
+          documents,
+          top_n: pool.length,
+          return_documents: false,
+        }),
+      });
+
+      if (!res.ok) {
+        this.logger.warn(
+          `[RetrieveService] rerank HTTP ${res.status}，回退加权融合`
+        );
+        return candidates;
+      }
+
+      const data: any = await res.json();
+      const results: Array<{ index?: number; relevance_score?: number }> =
+        data?.results;
+      if (!Array.isArray(results)) {
+        this.logger.warn(
+          '[RetrieveService] rerank 响应缺失 results 数组，回退加权融合'
+        );
+        return candidates;
+      }
+
+      const scoreByIndex = new Map<number, number>();
+      for (const r of results) {
+        if (
+          typeof r?.index === 'number' &&
+          typeof r?.relevance_score === 'number'
+        ) {
+          scoreByIndex.set(r.index, r.relevance_score);
+        }
+      }
+
+      // rerank 分覆盖加权分；未被 API 打分的候选保留加权分
+      const ranked = pool.map((entry, idx) => {
+        const s = scoreByIndex.get(idx);
+        if (s !== undefined) entry.finalScore = s;
+        return entry;
+      });
+      ranked.sort((a, b) => b.finalScore - a.finalScore);
+      return ranked;
+    } catch (e: any) {
+      this.logger.warn(
+        `[RetrieveService] rerank 调用失败: ${e?.message}，回退加权融合`
+      );
+      return candidates;
+    }
   }
 
   /**
