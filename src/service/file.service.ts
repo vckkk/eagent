@@ -80,7 +80,6 @@ export class FileService {
     try {
       await this.ensureClient();
       this.validateFile(file);
-      console.log(file, '=== in file');
       const filePath = this.generateFilePath(file.filename);
       const result = await this.client.put(filePath, file.data);
 

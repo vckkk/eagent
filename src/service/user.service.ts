@@ -76,7 +76,6 @@ export class UserService {
     if (!user) {
       return { success: false, message: '用户名不存在' };
     }
-    console.log(user, '====');
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return { success: false, message: '密码错误' };
@@ -86,7 +85,6 @@ export class UserService {
       uid: user.id,
       username: user.username,
     });
-    console.log(token, '====', user);
     await this.redis.set(
       `user:${user.id}:token`,
       token,
